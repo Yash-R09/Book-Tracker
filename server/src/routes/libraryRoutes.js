@@ -1,4 +1,5 @@
 const express = require('express');
+const mongoose = require('mongoose');
 const User = require('../models/User');
 const Book = require('../models/Book');
 const UserBookProgress = require('../models/UserBookProgress');
@@ -80,15 +81,17 @@ router.get('/', async (req, res) => {
     const items = await UserBookProgress.find({ userId }).populate('bookId');
     const favouritesSet = new Set((user?.favourites || []).map((id) => id.toString()));
 
-    const result = items.map((item) => ({
-      ...item.toObject(),
-      book: item.bookId,
-      isFavourite: favouritesSet.has(item.bookId._id.toString())
-    }));
+    const result = items
+      .filter((item) => Boolean(item.bookId))
+      .map((item) => ({
+        ...item.toObject(),
+        book: item.bookId,
+        isFavourite: favouritesSet.has(item.bookId._id.toString())
+      }));
 
     res.json({ items: result, favourites: user?.favourites || [] });
   } catch (err) {
-    console.error('Get library error:', err.message);
+    console.error('Library route error:', err.message, err.stack);
     res.status(500).json({ message: 'Server error' });
   }
 });
@@ -115,6 +118,19 @@ router.patch('/progress/:bookId', async (req, res) => {
     }
     if (typeof currentChapter === 'number') {
       progress.currentChapter = currentChapter;
+    }
+
+    const totalPages = book.totalPages;
+    const pageVal = typeof progress.currentPage === 'number' ? progress.currentPage : 0;
+    const chapterVal =
+      typeof progress.currentChapter === 'number' ? progress.currentChapter : 0;
+
+    if (typeof totalPages === 'number' && totalPages > 0 && pageVal >= totalPages) {
+      progress.status = 'completed';
+      progress.currentPage = totalPages;
+      progress.percentCompleted = 100;
+    } else if (progress.status === 'to-read' && (pageVal > 0 || chapterVal > 0)) {
+      progress.status = 'reading';
     }
 
     await progress.save();
@@ -182,7 +198,27 @@ router.patch('/rate/:bookId', async (req, res) => {
     progress.rating = rating;
     await progress.save();
 
-    res.json(progress);
+    const stats = await UserBookProgress.aggregate([
+      {
+        $match: {
+          bookId: new mongoose.Types.ObjectId(bookId),
+          rating: { $gte: 1, $lte: 5 }
+        }
+      },
+      {
+        $group: {
+          _id: '$bookId',
+          averageRating: { $avg: '$rating' },
+          ratingsCount: { $sum: 1 }
+        }
+      }
+    ]);
+
+    const averageRating = stats.length ? stats[0].averageRating : 0;
+    const ratingsCount = stats.length ? stats[0].ratingsCount : 0;
+    await Book.findByIdAndUpdate(bookId, { averageRating, ratingsCount });
+
+    res.json({ ...progress.toObject(), averageRating, ratingsCount });
   } catch (err) {
     console.error('Rate book error:', err.message);
     res.status(500).json({ message: 'Server error' });

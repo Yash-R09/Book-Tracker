@@ -9,17 +9,21 @@ router.post('/register', authMiddleware, async (req, res) => {
   try {
     const { uid, email } = req.user;
 
-    let user = await User.findOne({ firebaseUID: uid });
-    if (!user) {
-      user = await User.create({
-        firebaseUID: uid,
-        email: email || req.body.email
-      });
+    const resolvedEmail = email || req.body.email;
+    if (!resolvedEmail) {
+      return res.status(400).json({ message: 'Email is required' });
     }
+
+    // Idempotent registration (avoid duplicate key races from concurrent calls).
+    const user = await User.findOneAndUpdate(
+      { firebaseUID: uid },
+      { $set: { email: resolvedEmail } },
+      { new: true, upsert: true }
+    );
 
     res.status(201).json(user);
   } catch (err) {
-    console.error('Register error:', err.message);
+    console.error('Register error:', err);
     res.status(500).json({ message: 'Server error' });
   }
 });

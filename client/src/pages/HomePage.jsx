@@ -1,16 +1,35 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLibrary } from '../context/LibraryContext';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import BookCard from '../components/BookCard';
+import api from '../api/axios';
 
 const HomePage = () => {
   const { books } = useLibrary();
   useAuth();
   const [query, setQuery] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('all'); // all | technical | novel
+  const [curatorBook, setCuratorBook] = useState(null);
+  const [curatorLoading, setCuratorLoading] = useState(true);
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    const fetchCuratorsChoice = async () => {
+      try {
+        const res = await api.get('/books/curators-choice');
+        setCuratorBook(res.data);
+      } catch {
+        setCuratorBook(null);
+      } finally {
+        setCuratorLoading(false);
+      }
+    };
+    fetchCuratorsChoice();
+  }, []);
 
   const normalizedQuery = query.trim().toLowerCase();
-  const filteredBooks = normalizedQuery
+  const searchFilteredBooks = normalizedQuery
     ? books.filter((b) => {
         const haystack = [
           b?.title,
@@ -25,6 +44,11 @@ const HomePage = () => {
         return haystack.includes(normalizedQuery);
       })
     : books;
+
+  const filteredBooks =
+    categoryFilter === 'all'
+      ? searchFilteredBooks
+      : searchFilteredBooks.filter((b) => b?.category === categoryFilter);
 
   return (
     <div className="bg-background text-on-surface font-body grainy-surface min-h-screen">
@@ -83,9 +107,53 @@ const HomePage = () => {
 
         <section>
           <div className="flex justify-between items-end mb-8 px-2">
-            <h3 className="text-3xl font-headline text-primary">
-              Newly Archived Volumes
-            </h3>
+            <div>
+              <h3 className="text-3xl font-headline text-primary">
+                Newly Archived Volumes
+              </h3>
+
+              <div className="mt-4 inline-flex border border-outline-variant/60 bg-surface-container-lowest shadow-sm">
+                <button
+                  type="button"
+                  onClick={() => setCategoryFilter('all')}
+                  aria-pressed={categoryFilter === 'all'}
+                  className={[
+                    'px-4 py-2 font-sans uppercase tracking-widest text-[10px] border-r border-outline-variant/60 transition-colors',
+                    categoryFilter === 'all'
+                      ? 'bg-primary text-secondary-fixed-dim'
+                      : 'text-primary hover:bg-surface-container-high'
+                  ].join(' ')}
+                >
+                  All
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCategoryFilter('technical')}
+                  aria-pressed={categoryFilter === 'technical'}
+                  className={[
+                    'px-4 py-2 font-sans uppercase tracking-widest text-[10px] border-r border-outline-variant/60 transition-colors',
+                    categoryFilter === 'technical'
+                      ? 'bg-primary text-secondary-fixed-dim'
+                      : 'text-primary hover:bg-surface-container-high'
+                  ].join(' ')}
+                >
+                  Technical
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCategoryFilter('novel')}
+                  aria-pressed={categoryFilter === 'novel'}
+                  className={[
+                    'px-4 py-2 font-sans uppercase tracking-widest text-[10px] transition-colors',
+                    categoryFilter === 'novel'
+                      ? 'bg-primary text-secondary-fixed-dim'
+                      : 'text-primary hover:bg-surface-container-high'
+                  ].join(' ')}
+                >
+                  Novel
+                </button>
+              </div>
+            </div>
             <div className="flex gap-2">
               <button className="p-2 border border-outline-variant hover:bg-surface-container-high text-primary" type="button">
                 <span className="material-symbols-outlined">grid_view</span>
@@ -114,29 +182,65 @@ const HomePage = () => {
             <div className="inline-block px-3 py-1 bg-tertiary text-tertiary-fixed text-[10px] font-sans uppercase tracking-[0.2em] mb-6 shadow-md border-b border-white/10">
               Curator&apos;s Choice
             </div>
-            <h3 className="text-4xl md:text-5xl font-headline text-primary mb-6 leading-tight italic">
-              &quot;The Map of Lost Empires&quot;
-            </h3>
-            <p className="text-on-surface-variant mb-8 leading-relaxed font-serif text-lg">
-              A hand-illustrated manuscript from the late 18th century, detailing
-              territories that no longer exist on modern globes. A masterpiece of
-              cartography and historical fiction.
-            </p>
-            <div className="flex gap-6 items-center">
-              <button className="px-8 py-3 bg-primary text-secondary-fixed-dim font-sans uppercase tracking-widest font-bold shadow-lg hover:shadow-xl transition-all" type="button">
-                Examine Volume
-              </button>
-              <span className="font-serif italic text-on-surface-variant/60 text-sm">
-                Limited Access Registry
-              </span>
-            </div>
+
+            {curatorLoading ? (
+              <div className="animate-pulse">
+                <div className="h-10 md:h-12 bg-surface-container-high rounded w-5/6 mb-4"></div>
+                <div className="h-5 bg-surface-container-high rounded w-2/5 mb-6"></div>
+                <div className="space-y-3 mb-8">
+                  <div className="h-4 bg-surface-container-high rounded w-full"></div>
+                  <div className="h-4 bg-surface-container-high rounded w-11/12"></div>
+                  <div className="h-4 bg-surface-container-high rounded w-10/12"></div>
+                </div>
+                <div className="flex gap-6 items-center">
+                  <div className="h-12 bg-surface-container-high rounded w-44"></div>
+                  <div className="h-4 bg-surface-container-high rounded w-40"></div>
+                </div>
+              </div>
+            ) : curatorBook ? (
+              <>
+                <h3 className="text-4xl md:text-5xl font-headline text-primary mb-3 leading-tight italic">
+                  {curatorBook.title}
+                </h3>
+                <p className="font-serif italic text-on-surface-variant mb-6">
+                  by {curatorBook.author}
+                </p>
+                <p className="text-on-surface-variant mb-8 leading-relaxed font-serif text-lg">
+                  {curatorBook.description}
+                </p>
+                <div className="flex gap-6 items-center">
+                  <button
+                    className="px-8 py-3 bg-primary text-secondary-fixed-dim font-sans uppercase tracking-widest font-bold shadow-lg hover:shadow-xl transition-all"
+                    type="button"
+                    onClick={() => navigate(`/books/${curatorBook._id}`)}
+                  >
+                    Examine Volume
+                  </button>
+                  <span className="font-serif italic text-on-surface-variant/60 text-sm">
+                    Limited Access Registry
+                  </span>
+                </div>
+              </>
+            ) : (
+              <p className="text-on-surface-variant font-serif italic">
+                No curator&apos;s choice available yet.
+              </p>
+            )}
           </div>
           <div className="order-1 md:order-2 relative">
-            <img
-              className="w-full h-auto shadow-2xl rotate-2 hover:rotate-0 transition-transform duration-700"
-              alt="close up of an aged antique map with sepia tones, delicate ink lines of coastlines and mythical creatures, on weathered parchment"
-              src="https://lh3.googleusercontent.com/aida-public/AB6AXuC-0Yk_qtn1qBh353yJD9IC9CzdpJDtMJLOenvtuGe5R6vxdnDILjBY31cyTMkXxBkpyQfCtl1dBFFysU-oNQMERsqC0ZPLv9090sIcDzBhwQQE5ZyFYaJr_0q_pWevpyYQZrodDHnyt3yjv4Hk09F95FM27g0wK0coHZGZnMcMlxbNqekueLvgJQRdvJica73ajbQGh054ZnYKWAq-POuQHnRSLULnYo_wrn6A7EASMFmcpzyBFUlufi__B4S5eNG4_sBryKzTlcQ"
-            />
+            {curatorLoading ? (
+              <div className="animate-pulse w-full">
+                <div className="w-full aspect-[4/3] bg-surface-container-high shadow-2xl rotate-2 rounded"></div>
+              </div>
+            ) : curatorBook ? (
+              <img
+                className="w-full h-auto shadow-2xl rotate-2 hover:rotate-0 transition-transform duration-700"
+                alt={curatorBook.title}
+                src={curatorBook.coverImage}
+              />
+            ) : (
+              <div className="w-full aspect-[4/3] bg-surface-container-high shadow-2xl rotate-2 rounded"></div>
+            )}
             <div className="absolute -bottom-6 -left-6 w-24 h-24 bg-tertiary/90 backdrop-blur rounded-full flex items-center justify-center text-tertiary-fixed shadow-2xl border border-white/20">
               <span
                 className="material-symbols-outlined text-3xl"

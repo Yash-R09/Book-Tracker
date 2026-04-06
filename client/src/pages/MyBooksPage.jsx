@@ -32,16 +32,35 @@ const MyBooksPage = () => {
     setDueState(initial);
   }, [myBooks]);
 
-  const handleProgressChange = (bookId, field, value, item) => {
+  const handleProgressChange = async (bookId, field, value, item) => {
     const payload = {};
+    const nextPage =
+      field === 'page' ? Number(value) || 0 : Number(item.currentPage) || 0;
+    const nextChapter =
+      field === 'chapter'
+        ? Number(value) || 0
+        : Number(item.currentChapter) || 0;
+
     if (field === 'page') {
-      payload.currentPage = Number(value) || 0;
+      payload.currentPage = nextPage;
       payload.currentChapter = item.currentChapter;
     } else {
-      payload.currentChapter = Number(value) || 0;
+      payload.currentChapter = nextChapter;
       payload.currentPage = item.currentPage;
     }
-    updateProgress(bookId, payload);
+
+    const totalPages = item.book?.totalPages ?? null;
+    let nextStatus = null;
+    if (typeof totalPages === 'number' && totalPages > 0 && nextPage >= totalPages) {
+      nextStatus = 'completed';
+    } else if (item.status === 'to-read' && (nextPage > 0 || nextChapter > 0)) {
+      nextStatus = 'reading';
+    }
+
+    await updateProgress(bookId, payload);
+    if (nextStatus && nextStatus !== item.status) {
+      await updateStatus(bookId, nextStatus);
+    }
   };
 
   const handleStatusChange = (bookId, status) => {
@@ -414,19 +433,6 @@ const MyBooksPage = () => {
             <div className="absolute right-0 bottom-0 opacity-10 transform translate-x-1/4 translate-y-1/4">
               <span className="material-symbols-outlined text-[200px]">auto_stories</span>
             </div>
-          </div>
-
-          <div className="bg-surface-container-highest p-8 rounded-xl flex flex-col items-center justify-center text-center border-2 border-dashed border-outline-variant/50">
-            <span className="material-symbols-outlined text-4xl text-secondary mb-4">
-              add_circle
-            </span>
-            <h4 className="font-headline text-2xl text-on-surface">Expand the Vault</h4>
-            <p className="font-sans text-xs uppercase tracking-widest text-on-surface-variant mt-2">
-              Request Access to Forbidden Texts
-            </p>
-            <button className="mt-6 px-6 py-2 bg-primary text-[#c9a84c] font-sans uppercase tracking-widest text-[10px] font-bold rounded hover:opacity-90 transition-all" type="button">
-              Submit Petition
-            </button>
           </div>
         </section>
       </main>
