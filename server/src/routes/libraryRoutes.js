@@ -11,13 +11,15 @@ router.use(authMiddleware);
 const getOrCreateProgress = async (userId, bookId) => {
   let progress = await UserBookProgress.findOne({ userId, bookId });
   if (!progress) {
+    const book = await Book.findById(bookId);
     progress = await UserBookProgress.create({
       userId,
       bookId,
       status: 'to-read',
       currentPage: 0,
       currentChapter: 0,
-      rating: 0,
+      totalChapters: book?.totalChapters ?? null,
+      rating: null,
       percentCompleted: 0
     });
   }
@@ -54,7 +56,8 @@ router.post('/add/:bookId', async (req, res) => {
         status: 'to-read',
         currentPage: 0,
         currentChapter: 0,
-        rating: 0,
+        totalChapters: book?.totalChapters ?? null,
+        rating: null,
         dueDate: null,
         dueNote: '',
         percentCompleted: 0

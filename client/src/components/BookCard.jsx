@@ -22,62 +22,97 @@ const BookCard = ({ book }) => {
   }
   const pageInfo = pageParts.join(' • ');
 
-  const averageRating = book.averageRating || null;
+  const averageRating = typeof book.averageRating === 'number' ? book.averageRating : null;
   const rounded = averageRating ? Math.round(averageRating * 2) / 2 : 0;
 
   return (
-    <div className="card flex flex-col">
-      <img
-        src={book.coverImage}
-        alt={book.title}
-        className="mb-3 h-48 w-full rounded object-cover"
-      />
-      <div className="flex flex-1 flex-col">
-        <h3 className="mb-1 text-lg font-semibold">{book.title}</h3>
-        <p className="text-sm text-secondary">by {book.author}</p>
-        {pageInfo && (
-          <p className="mb-1 text-xs text-gray-500">{pageInfo}</p>
-        )}
-        <span className="mb-2 inline-flex w-fit rounded-full bg-gray-100 px-2 py-0.5 text-xs uppercase tracking-wide text-gray-600">
-          {book.category}
+    <div className="group relative bg-surface-container border border-outline-variant/20 rounded-lg p-6 flex flex-col gap-6 transition-all duration-500 hover:shadow-[0_0_40px_-10px_rgba(117,91,0,0.3)] hover:scale-[1.02] hover:bg-surface">
+      <div className="absolute top-0 right-8 w-8 h-24 bg-error flex items-end justify-center pb-2 ribbon-notch wax-seal z-10 transition-transform duration-500 group-hover:-translate-y-1">
+        <span
+          className="material-symbols-outlined text-surface text-lg mb-1"
+          style={{ fontVariationSettings: `'FILL' 1` }}
+        >
+          star
         </span>
-        <div className="mb-2 flex items-center justify-between text-xs text-gray-600">
-          <div className="flex items-center space-x-1">
-            {[1, 2, 3, 4, 5].map((star) => {
-              const filled = rounded >= star - 0.25;
-              return (
-                <svg
-                  key={star}
-                  xmlns="http://www.w3.org/2000/svg"
-                  viewBox="0 0 20 20"
-                  fill={filled ? '#d69e2e' : '#e5e7eb'}
-                  className="h-4 w-4"
-                >
-                  <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-                </svg>
-              );
-            })}
-          </div>
-          <span>
-            {averageRating ? `${averageRating.toFixed(1)}/5` : 'No ratings'}
+      </div>
+
+      <div className="relative w-full aspect-[3/4] overflow-hidden rounded-sm shadow-lg">
+        <img
+          src={book.coverImage}
+          alt={book.title}
+          className="w-full h-full object-cover grayscale-[0.3] group-hover:grayscale-0 transition-all duration-700"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-40 group-hover:opacity-20 transition-opacity"></div>
+      </div>
+
+      <div className="flex flex-1 flex-col gap-3">
+        <div className="flex justify-between items-start gap-3">
+          <h3 className="font-headline text-2xl text-primary leading-tight group-hover:text-secondary transition-colors">
+            {book.title}
+          </h3>
+          <span className="font-sans font-bold text-xs text-secondary/80">
+            {averageRating ? `${averageRating.toFixed(1)}/5` : '—'}
           </span>
         </div>
-        <p className="mb-4 line-clamp-3 text-sm text-gray-600">{book.description}</p>
-        <div className="mt-auto flex items-center justify-between">
+
+        <p className="font-serif italic text-on-surface-variant text-sm">by {book.author}</p>
+
+        {pageInfo && (
+          <p className="font-label text-[10px] uppercase tracking-widest text-outline">
+            {pageInfo}
+          </p>
+        )}
+
+        <div className="flex items-center gap-2">
+          <span className="font-sans uppercase tracking-widest text-[10px] text-on-tertiary-container bg-tertiary-fixed px-3 py-1 rounded-full">
+            {book.category}
+          </span>
+        </div>
+
+        <div className="pt-1 bg-primary-container px-2 py-0.5 rounded-full inline-flex items-center gap-1 w-fit">
+          {[1, 2, 3, 4, 5].map((star) => {
+            const filled = rounded >= star - 0.25;
+            return (
+              <span
+                key={star}
+                className={
+                  filled
+                    ? 'material-symbols-outlined text-[#C9A84C]'
+                    : 'material-symbols-outlined text-amber-900/40'
+                }
+                style={{ fontVariationSettings: `'FILL' 1` }}
+              >
+                star
+              </span>
+            );
+          })}
+          <span className="text-xs font-label text-surface-container-low/80 ml-2">
+            {averageRating ? `(${averageRating.toFixed(1)} Rating)` : '(No ratings)'}
+          </span>
+        </div>
+
+        <p className="font-body text-sm text-on-surface-variant line-clamp-3 leading-relaxed">
+          {book.description}
+        </p>
+
+        <div className="mt-auto flex items-center justify-between border-t border-outline-variant/30 pt-4 gap-3">
           <Link
             to={`/books/${book._id}`}
-            className="text-sm font-medium text-primary hover:underline"
+            className="text-secondary hover:text-primary-container transition-colors flex items-center gap-2 text-sm font-medium"
           >
-            Details
+            Details <span className="material-symbols-outlined text-base">arrow_right_alt</span>
           </Link>
+
           <button
+            type="button"
             onClick={handleAdd}
             disabled={!user || inLibrary}
-            className={`btn-primary text-xs ${
-              inLibrary ? 'cursor-not-allowed bg-gray-400 hover:bg-gray-400' : ''
+            className={`bg-primary text-secondary-fixed py-3 px-4 rounded-sm font-label uppercase tracking-widest text-xs shadow-md border-t border-surface-tint/20 flex justify-center items-center gap-2 hover:opacity-90 transition-all duration-300 disabled:opacity-60 disabled:cursor-not-allowed ${
+              inLibrary ? 'hover:opacity-60' : ''
             }`}
           >
-            {inLibrary ? 'In My Books' : 'Add Book'}
+            <span className="material-symbols-outlined text-lg">bookmark_add</span>
+            <span>{inLibrary ? 'In My Books' : 'Add Book'}</span>
           </button>
         </div>
       </div>

@@ -1,4 +1,5 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from './context/AuthContext';
 import { useLibrary } from './context/LibraryContext';
 import { useDueNotifications } from './hooks/useDueNotifications';
@@ -30,7 +31,21 @@ const PrivateRoute = ({ children }) => {
 
 const App = () => {
   const { myBooks } = useLibrary();
-  useDueNotifications(myBooks);
+  const location = useLocation();
+
+  useEffect(() => {
+    if (!('Notification' in window)) return;
+    if (Notification.permission !== 'granted') {
+      try {
+        Notification.requestPermission();
+      } catch {
+        // Ignore (some browsers require a user gesture).
+      }
+    }
+  }, []);
+
+  // Trigger checks on app startup and on route changes (e.g. when My Library loads).
+  useDueNotifications(myBooks, location.pathname);
 
   return (
     <div className="min-h-screen">

@@ -14,42 +14,46 @@ const Navbar = () => {
   if (!user) return null;
 
   const linkClass = (path) =>
-    `px-3 py-2 rounded-md text-sm font-medium ${
+    `hover:text-amber-200 transition-colors duration-300 ${
       location.pathname === path
-        ? 'bg-primary text-white'
-        : 'text-gray-200 hover:bg-blue-700 hover:text-white'
+        ? 'text-amber-400 border-b-2 border-amber-400'
+        : 'text-stone-400'
     }`;
 
   return (
-    <nav className="bg-primary text-white shadow">
-      <div className="mx-auto max-w-6xl px-4">
-        <div className="flex h-16 items-center justify-between">
-          <div className="flex items-center space-x-4">
-            <span className="text-xl font-semibold">Book Tracker</span>
-            <Link to="/" className={linkClass('/')}>
-              Library
-            </Link>
-            <Link to="/my-books" className={linkClass('/my-books')}>
-              My Books
-            </Link>
-            <Link to="/favourites" className={linkClass('/favourites')}>
-              Favourites
-            </Link>
-          </div>
-          <div className="flex items-center space-x-4">
-            <span className="hidden text-sm text-gray-100 sm:inline">
-              {user?.email || user?.uid}
-            </span>
-            <button
-              onClick={handleLogout}
-              className="rounded-md bg-white px-3 py-1 text-sm font-medium text-primary hover:bg-gray-100"
-            >
-              Logout
-            </button>
-          </div>
-        </div>
+    <header className="bg-stone-900 dark:bg-black text-amber-200 font-headline tracking-tight text-amber-100 flex justify-between items-center w-full px-6 py-4 max-w-full mx-auto border-b-2 border-amber-900/30 shadow-[0_4px_20px_rgba(46,9,0,0.4)] sticky top-0 z-50">
+      <div className="flex items-center gap-4">
+        <span className="material-symbols-outlined text-amber-400 text-3xl">menu_book</span>
+        <h1 className="text-2xl font-serif italic text-amber-400 dark:text-amber-600">
+          The Collector&apos;s Archive
+        </h1>
       </div>
-    </nav>
+
+      <nav className="hidden md:flex items-center gap-8 text-sm uppercase tracking-widest">
+        <Link to="/" className={linkClass('/')}>
+          Discover
+        </Link>
+        <Link to="/my-books" className={linkClass('/my-books')}>
+          My Library
+        </Link>
+        <Link to="/favourites" className={linkClass('/favourites')}>
+          Favorites
+        </Link>
+      </nav>
+
+      <div className="flex items-center gap-4">
+        <span className="hidden lg:inline font-label text-[10px] uppercase tracking-widest text-stone-400">
+          {user?.email || user?.uid}
+        </span>
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="bg-transparent border border-primary/40 text-amber-200 py-2 px-4 rounded-sm font-label uppercase tracking-widest text-xs hover:bg-stone-800/50 transition-all duration-300"
+        >
+          Logout
+        </button>
+      </div>
+    </header>
   );
 };
 

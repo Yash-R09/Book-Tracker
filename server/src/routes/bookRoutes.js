@@ -11,7 +11,8 @@ router.get('/', async (req, res) => {
     const books = await Book.find().sort({ title: 1 });
 
     const ratings = await UserBookProgress.aggregate([
-      { $match: { rating: { $ne: null } } },
+      // Only include actual user ratings (1-5). Older progress docs may have null.
+      { $match: { rating: { $gte: 1, $lte: 5 } } },
       {
         $group: {
           _id: '$bookId',
@@ -27,7 +28,7 @@ router.get('/', async (req, res) => {
 
     const result = books.map((book) => ({
       ...book.toObject(),
-      averageRating: ratingMap[book._id.toString()] || null
+      averageRating: ratingMap[book._id.toString()] ?? null
     }));
 
     res.json(result);
@@ -49,7 +50,7 @@ router.get('/:id', async (req, res) => {
       {
         $match: {
           bookId: new mongoose.Types.ObjectId(book._id),
-          rating: { $ne: null }
+          rating: { $gte: 1, $lte: 5 }
         }
       },
       {
