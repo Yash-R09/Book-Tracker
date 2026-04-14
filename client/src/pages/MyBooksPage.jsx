@@ -1,8 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useLibrary } from '../context/LibraryContext';
 import ProgressBar from '../components/ProgressBar';
 import RatingStars from '../components/RatingStars';
 import { Link } from 'react-router-dom';
+
+const TAB_IDS = [
+  ['reading', 'Reading'],
+  ['completed', 'Completed'],
+  ['to-read', 'Want to Read']
+];
 
 const MyBooksPage = () => {
   const {
@@ -16,7 +22,44 @@ const MyBooksPage = () => {
   } = useLibrary();
 
   const [dueState, setDueState] = useState({});
-  const [tab, setTab] = useState('reading');
+  const [activeTab, setActiveTab] = useState('reading');
+  const [toast, setToast] = useState(null);
+  const [toastOpaque, setToastOpaque] = useState(true);
+  const [highlightedLibraryId, setHighlightedLibraryId] = useState(null);
+
+  const bookListTopRef = useRef(null);
+  const progressTransitionTimeoutRef = useRef(null);
+  const highlightClearTimeoutRef = useRef(null);
+  const toastTimeoutsRef = useRef([]);
+
+  const clearToastTimers = () => {
+    toastTimeoutsRef.current.forEach(clearTimeout);
+    toastTimeoutsRef.current = [];
+  };
+
+  const showToastMessage = (message) => {
+    clearToastTimers();
+    setToastOpaque(true);
+    setToast(message);
+    const fadeAt = setTimeout(() => setToastOpaque(false), 1700);
+    const removeAt = setTimeout(() => {
+      setToast(null);
+      toastTimeoutsRef.current = [];
+    }, 2000);
+    toastTimeoutsRef.current = [fadeAt, removeAt];
+  };
+
+  useEffect(() => {
+    return () => {
+      if (progressTransitionTimeoutRef.current) {
+        clearTimeout(progressTransitionTimeoutRef.current);
+      }
+      if (highlightClearTimeoutRef.current) {
+        clearTimeout(highlightClearTimeoutRef.current);
+      }
+      clearToastTimers();
+    };
+  }, []);
 
   useEffect(() => {
     const initial = {};
@@ -53,18 +96,41 @@ const MyBooksPage = () => {
     let nextStatus = null;
     if (typeof totalPages === 'number' && totalPages > 0 && nextPage >= totalPages) {
       nextStatus = 'completed';
-    } else if (item.status === 'to-read' && (nextPage > 0 || nextChapter > 0)) {
+    } else if (item.status === 'to-read' && nextPage > 0) {
       nextStatus = 'reading';
     }
 
     await updateProgress(bookId, payload);
     if (nextStatus && nextStatus !== item.status) {
       await updateStatus(bookId, nextStatus);
+
+      if (progressTransitionTimeoutRef.current) {
+        clearTimeout(progressTransitionTimeoutRef.current);
+      }
+      progressTransitionTimeoutRef.current = setTimeout(() => {
+        progressTransitionTimeoutRef.current = null;
+        setActiveTab(nextStatus);
+        showToastMessage(
+          nextStatus === 'reading'
+            ? `${String.fromCodePoint(0x1f4d6)} Moved to Reading`
+            : `${String.fromCodePoint(0x2705)} Moved to Completed`
+        );
+        bookListTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (highlightClearTimeoutRef.current) {
+          clearTimeout(highlightClearTimeoutRef.current);
+        }
+        setHighlightedLibraryId(item._id);
+        highlightClearTimeoutRef.current = setTimeout(() => {
+          setHighlightedLibraryId(null);
+          highlightClearTimeoutRef.current = null;
+        }, 1000);
+      }, 300);
     }
   };
 
   const handleStatusChange = (bookId, status) => {
     updateStatus(bookId, status);
+    setActiveTab(status);
   };
 
   const handleRatingChange = (bookId, value) => {
@@ -89,7 +155,7 @@ const MyBooksPage = () => {
     updateDue(bookId, payload);
   };
 
-  const filteredMyBooks = myBooks.filter((item) => item.status === tab);
+  const filteredMyBooks = myBooks.filter((item) => item.status === activeTab);
 
   const formatDueShort = (dateStr) => {
     if (!dateStr) return '';
@@ -163,30 +229,26 @@ const MyBooksPage = () => {
           </div>
 
           <div className="flex gap-1 items-end border-b border-outline-variant/30">
-            <button
-              className="px-8 py-4 bg-surface-container-high rounded-t-xl border-t border-x border-outline-variant/40 relative -mb-px z-10 font-headline italic text-primary"
-              type="button"
-              onClick={() => setTab('reading')}
-            >
-              Reading
-              {tab === 'reading' && (
-                <div className="absolute bottom-0 left-0 right-0 h-1 bg-primary"></div>
-              )}
-            </button>
-            <button
-              className="px-8 py-3 bg-surface-container-low rounded-t-lg border-t border-x border-outline-variant/20 font-headline italic text-on-surface-variant hover:bg-surface-container-high transition-colors"
-              type="button"
-              onClick={() => setTab('completed')}
-            >
-              Completed
-            </button>
-            <button
-              className="px-8 py-3 bg-surface-container-low rounded-t-lg border-t border-x border-outline-variant/20 font-headline italic text-on-surface-variant hover:bg-surface-container-high transition-colors"
-              type="button"
-              onClick={() => setTab('to-read')}
-            >
-              Want to Read
-            </button>
+            {TAB_IDS.map(([id, label]) => {
+              const isActive = activeTab === id;
+              return (
+                <button
+                  key={id}
+                  className={
+                    isActive
+                      ? 'px-8 py-4 bg-surface-container-high rounded-t-xl border-t border-x border-outline-variant/40 relative -mb-px z-10 font-headline italic text-primary'
+                      : 'px-8 py-3 bg-surface-container-low rounded-t-lg border-t border-x border-outline-variant/20 font-headline italic text-on-surface-variant hover:bg-surface-container-high transition-colors'
+                  }
+                  type="button"
+                  onClick={() => setActiveTab(id)}
+                >
+                  {label}
+                  {isActive && (
+                    <div className="absolute bottom-0 left-0 right-0 h-1 bg-primary"></div>
+                  )}
+                </button>
+              );
+            })}
           </div>
         </header>
 
@@ -194,7 +256,7 @@ const MyBooksPage = () => {
           <p className="text-on-surface-variant">You have not added any books yet.</p>
         )}
 
-        <section className="space-y-6">
+        <section ref={bookListTopRef} className="space-y-6 scroll-mt-24">
           {filteredMyBooks.map((item) => {
             const bookId = item.book?._id;
             if (!bookId) return null;
@@ -202,11 +264,16 @@ const MyBooksPage = () => {
             const dueDate = dueState[bookId]?.dueDate || '';
             const overdue = item.status !== 'completed' && isOverdue(dueDate);
             const showCurrent = item.status === 'reading';
+            const isHighlighted = highlightedLibraryId === item._id;
 
             return (
               <div
                 key={item._id}
-                className="group bg-surface rounded-lg p-6 flex flex-col md:flex-row items-center gap-8 border border-transparent hover:border-outline-variant/20 hover:bg-surface-container-low transition-all duration-500 shadow-sm"
+                className={`group bg-surface rounded-lg p-6 flex flex-col md:flex-row items-center gap-8 border hover:border-outline-variant/20 hover:bg-surface-container-low transition-all duration-500 shadow-sm ${
+                  isHighlighted
+                    ? 'border-[#c9a84c]/60 ring-2 ring-[#c9a84c]/70 shadow-[0_0_28px_rgba(201,168,76,0.35)]'
+                    : 'border-transparent'
+                }`}
               >
                 <div className="relative flex-shrink-0">
                   <img
@@ -436,6 +503,17 @@ const MyBooksPage = () => {
           </div>
         </section>
       </main>
+
+      {toast ? (
+        <div
+          className={`fixed bottom-6 left-1/2 z-50 max-w-md -translate-x-1/2 rounded-lg border border-amber-900/35 bg-[#f5ecd7] px-6 py-3 text-center font-serif text-sm text-[#2e0900] shadow-lg transition-opacity duration-300 paper-grain ${
+            toastOpaque ? 'opacity-100' : 'opacity-0'
+          }`}
+          role="status"
+        >
+          {toast}
+        </div>
+      ) : null}
 
       <footer className="w-full py-12 px-8 flex flex-col items-center gap-4 bg-[#f5ecd7] dark:bg-[#1c1917] text-[#2e0900] dark:text-[#f5ecd7] ornamental-divider-top">
         <div className="flex gap-8 mb-4">
